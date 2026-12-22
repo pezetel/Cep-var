@@ -26,6 +26,7 @@ OSM'de bir sollama cebi, normalde tek çizgi olan yolun kısa bir bölümde iki 
 | Cep sayılması için | İki ucu da gidiş-geliş yola bağlanan tek yönlü kesim |
 | En kısa | 250 m (daha kısası kavşak cebi, dönüş cebi vb.) |
 | En uzun | 3,5 km (daha uzunu tam bölünmüş yol; uyarı gerekmez) |
+| Şehir içi cadde | Yol numarası olmayan ve adı Cadde / Bulvar / Sokak olan ayrımlar (orta refüj) **kapalı** işaretlenir |
 | Yerleşim içi | Şehir merkezine 5 km, kasabaya 1,5 km, mahalleye 600 m içindeki cepler **kapalı** işaretlenir (varsayılan olarak uyarılmaz) |
 
 Her cep için ayrıca:
@@ -41,7 +42,7 @@ Her cep için ayrıca:
 - Kalan mesafe kuş uçuşu değil **yol boyunca** hesaplanır.
 - Sesler telefonun kendi Türkçe konuşma motoruyla üretilir (kayıt yoktur), öncesinde kısa bir bip çalar.
 - Ekranın kapanmaması için ekran kilidi engellenir.
-- *Evde dene* bölümünden herhangi bir cebi seçip 80 km/sa simülasyon sürüşü yapılabilir.
+- *Evde dene* bölümünde **Nereden / Nereye** (ör. Antalya → Konya) yazılır; o yöndeki cepler gidiş sırasıyla listelenir, biri seçilip 80 km/sa simülasyon sürüşü yapılır. Liste iki şehir arasındaki bölgede kalan bütün yolları kapsar (alternatif güzergâhlar dahil).
 
 ### 3. Sağlama (doğrulama)
 Proje ilk olarak Antalya–Konya arasında (D687 ve D695) elle kontrol edilen **26 cep** ile başladı. Bu cepler `referans_antalya_konya.json` dosyasındadır. Türkiye geneli her üretimde `karsilastir.py` bu 26 cebin yeni sonuçta da bulunup bulunmadığını, uzunluk ve açık/kapalı farklarını kontrol eder. Sonuç her çalışmanın özetinde ve sitede `karsilastirma.txt` olarak yayınlanır.

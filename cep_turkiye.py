@@ -19,11 +19,13 @@ Kullanım:
 import datetime
 import json
 import math
+import re
 import sys
 from collections import defaultdict
 
 import osmium
 
+CADDE = re.compile(r"cadde|bulvar|sokak|sokağı|meydan", re.IGNORECASE)
 YOL_TURLERI = {"trunk", "primary", "secondary"}
 MIN_CEP_M = 250
 MAX_CEP_M = 3500
@@ -224,6 +226,8 @@ def analiz(yollar, koord, yerlesimler):
         kapali, notlar = yerlesim_kontrol(noktalar)
         refs = [y["tags"].get("ref", "") for y in z["yollar"] if y["tags"].get("ref")]
         adlar = [y["tags"].get("name", "") for y in z["yollar"] if y["tags"].get("name")]
+        if kapali is None and not refs and any(CADDE.search(a) for a in adlar):
+            kapali = "şehir içi cadde"
         seritler = sorted({y["tags"]["lanes"] for y in z["yollar"] if "lanes" in y["tags"]})
         cepler.append({
             "z": z, "noktalar": noktalar, "uzunluk_m": round(L),
@@ -292,7 +296,16 @@ def yuv(p):
     return [round(p[0], 5), round(p[1], 5)]
 
 
-def yaz(cepler, kaynak):
+def yer_listesi(yerlesimler):
+    """Simülasyonda 'Nereden - Nereye' için şehir ve kasaba adları (şehir öncelikli, tekil)."""
+    sec = {}
+    for ad, tur, p in sorted(yerlesimler, key=lambda y: y[1] != "city"):
+        if tur in ("city", "town") and ad and ad != "?" and ad not in sec:
+            sec[ad] = [ad, round(p[0], 4), round(p[1], 4)]
+    return sorted(sec.values(), key=lambda y: y[0])
+
+
+def yaz(cepler, kaynak, yerlesimler=()):
     veri = {
         "surum": 2,
         "olusturma": datetime.date.today().isoformat(),
@@ -304,6 +317,7 @@ def yaz(cepler, kaynak):
             "geometri": [yuv(p) for p in seyrelt(c["noktalar"], 10)],
             "yaklasma": [yuv(p) for p in seyrelt(c["yaklasma"], 20)],
         } for c in cepler],
+        "yerler": yer_listesi(yerlesimler),
     }
     with open("cepler.json", "w", encoding="utf-8") as f:
         json.dump(veri, f, ensure_ascii=False, separators=(",", ":"))
@@ -326,7 +340,7 @@ def main():
     o.apply_file(sys.argv[1], locations=True, idx="flex_mem")
     print(f"  {len(o.yollar)} yol parçası, {len(o.yerlesimler)} yerleşim", file=sys.stderr)
     cepler = analiz(o.yollar, o.koord, o.yerlesimler)
-    yaz(cepler, f"Geofabrik {datetime.date.today().isoformat()}")
+    yaz(cepler, f"Geofabrik {datetime.date.today().isoformat()}", o.yerlesimler)
     aktif = sum(c["aktif"] for c in cepler)
     print(f"\n{len(cepler)} cep adayı, {aktif} tanesi uyarı verecek.")
     print("Yazıldı: cepler.json, cepler.geojson")

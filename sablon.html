@@ -85,8 +85,13 @@ ol.kayit time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
   <details id="simKutu">
     <summary>Evde dene (simülasyon)</summary>
     <div>
-      <p class="not">Seçtiğin cebin 2 km öncesinden başlayıp 80 km/sa hızla cebin içinden geçer. Uyarıları aynen yolda olduğu gibi duyarsın.</p>
-      <input type="search" id="simAra" placeholder="Yol ara: D687, D400…" aria-label="Yol ara">
+      <p class="not">Nereden nereye gideceğini yaz; o güzergâhtaki cepler gidiş sırasıyla listelenir. Birini seçince cebin 2 km öncesinden 80 km/sa hızla geçilir ve uyarıları yolda olduğu gibi duyarsın.</p>
+      <div class="satir">
+        <input type="search" id="simNereden" list="yerListe" value="Antalya" placeholder="Nereden" aria-label="Nereden" autocomplete="off">
+        <input type="search" id="simNereye" list="yerListe" value="Konya" placeholder="Nereye" aria-label="Nereye" autocomplete="off">
+        <datalist id="yerListe"></datalist>
+      </div>
+      <p class="not" id="simBilgi"></p>
       <div class="satir">
         <select id="simCep" aria-label="Simülasyon için cep"></select>
         <button class="ikincil" id="simBaslat" type="button">Sürüşü başlat</button>
@@ -178,26 +183,55 @@ function veriYukle(json, kaynak) {
     });
   });
   cepById = Object.fromEntries(cepler.map(c => [c.id, c]));
+  yerler = Array.isArray(json.yerler) ? json.yerler : [];
+  $("yerListe").innerHTML = "";
+  for (const y of yerler) { const o = document.createElement("option"); o.value = y[0]; $("yerListe").appendChild(o); }
   const aktif = cepler.filter(c => c.aktif).length;
   $("veriDurum").textContent = `${cepler.length.toLocaleString("tr-TR")} cep · ${aktif.toLocaleString("tr-TR")} aktif`;
   $("kaynakNot").textContent = `Kaynak: ${json.kaynak || kaynak} · oluşturma ${json.olusturma || "?"}`;
   simListe();
 }
+let yerler = [];
+const sadeAd = t => String(t).toLocaleLowerCase("tr-TR").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i")
+  .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u").replace(/â/g, "a").replace(/î/g, "i").replace(/û/g, "u").trim();
+function yerBul(metin) {
+  const a = sadeAd(metin);
+  if (!a) return null;
+  return yerler.find(y => sadeAd(y[0]) === a) || yerler.find(y => sadeAd(y[0]).startsWith(a)) || null;
+}
 function simListe() {
-  const ara = $("simAra").value.trim().toLocaleUpperCase("tr-TR").replace(/[\s-]/g, "");
-  const sel = $("simCep");
+  const sel = $("simCep"), bilgi = $("simBilgi");
   sel.innerHTML = "";
-  let n = 0;
+  const A = yerBul($("simNereden").value), B = yerBul($("simNereye").value);
+  if (!A || !B) {
+    bilgi.textContent = !yerler.length ? "Bu cep listesinde şehir adları yok." : `${!A ? "“Nereden”" : "“Nereye”"} için bir şehir ya da ilçe adı yaz.`;
+    return;
+  }
+  const pa = [A[1], A[2]], pb = [B[1], B[2]], ab = mesafe(pa, pb);
+  if (ab < 5000) { bilgi.textContent = "İki yer birbirine çok yakın."; return; }
+  const kapalilar = $("kapalilar").checked;
+  const liste = [];
   for (const c of cepler) {
-    if (ara && !String(c.yol).toLocaleUpperCase("tr-TR").replace(/[\s-]/g, "").includes(ara)) continue;
-    if (++n > 400) break;
+    if (!c.aktif && !kapalilar) continue;
+    const da = mesafe(pa, c.bas), db = mesafe(c.bas, pb);
+    if (da + db > ab * 1.2 + 5000) continue;                       // güzergâhın çevresindeki elips
+    const ileri = (mesafe(pa, c.son) - da) + (db - mesafe(c.son, pb));
+    if (ileri <= 0) continue;                                       // ters yöndeki cep
+    liste.push({ c, sira: da / (da + db), km: da / 1000 });
+  }
+  liste.sort((x, y) => x.km - y.km);
+  for (const { c, km } of liste) {
     const o = document.createElement("option");
     o.value = c.id;
-    o.textContent = `${c.id} · ${c.yol} · ${c.uzunluk_m} m${c.aktif ? "" : " (kapalı)"}${c.not ? " · " + c.not : ""}`;
+    o.textContent = `${A[0]}'dan ~${Math.round(km)} km · ${c.yol} · ${c.uzunluk_m} m${c.aktif ? "" : " (kapalı)"}${c.not ? " · " + c.not : ""}`;
     sel.appendChild(o);
   }
+  bilgi.textContent = liste.length
+    ? `${A[0]} → ${B[0]} yönünde ${liste.length} cep (kuş uçuşu ${Math.round(ab / 1000)} km).`
+    : `${A[0]} → ${B[0]} arasında bilinen cep yok.`;
 }
-$("simAra").addEventListener("input", simListe);
+for (const id of ["simNereden", "simNereye"]) $(id).addEventListener("change", simListe);
+$("kapalilar").addEventListener("change", simListe);
 function yeniDurum() { return { yaklasmaDuyuru: false, basladi: false, bitiyor: false, icindeydi: false, disariSay: 0, sonBoy: 0, bitti: false }; }
 
 // Sayfaya gömülü liste: cepler.json bulunamazsa bu kullanılır
