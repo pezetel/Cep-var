@@ -1,0 +1,80 @@
+name: Cepleri üret ve yayınla
+
+on:
+  push:
+    branches: [main]
+    paths: ["*.py", "sablon.html", "referans_antalya_konya.json", ".github/workflows/**"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 1 * *"   # her ayın 1'i, 03:17 UTC: güncel harita ile yeniden üret
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: pyosmium kur
+        run: pip install osmium
+
+      - name: Türkiye haritasını indir (Geofabrik, ~600 MB)
+        run: |
+          mkdir -p veri
+          curl -fL --retry 5 --retry-delay 20 -o veri/turkey-latest.osm.pbf \
+            https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+          ls -lh veri
+
+      - name: Cepleri çıkar
+        run: python3 cep_turkiye.py veri/turkey-latest.osm.pbf | tee uretim.txt
+
+      - name: Antalya–Konya sağlaması
+        run: python3 karsilastir.py referans_antalya_konya.json cepler.json | tee karsilastirma.txt
+
+      - name: Telefon sayfasını oluştur
+        run: |
+          python3 site_olustur.py cepler.json
+          cp cepler.json cepler.geojson karsilastirma.txt uretim.txt yayinla/
+          ls -lh yayinla
+
+      - name: Özet
+        run: |
+          {
+            echo "## Üretim"
+            echo '```'; cat uretim.txt; echo '```'
+            echo "## Antalya–Konya karşılaştırması"
+            echo '```'; cat karsilastirma.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sonuçları sakla (Pages kapalı olsa da indirilebilir)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonuc
+          path: yayinla
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: yayinla
+
+  yayinla:
+    needs: uret
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cep Uyarı</title>
+<meta name="theme-color" content="#11181d">
+<style>
+/* Layout: tek ekran, büyük mesafe göstergesi üstte, kontroller altta; sürücü bir bakışta okur */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --fg:#14201c; --muted:#5d6b66; --line:#d6dedb;
+  --accent:#0b7a55; --accent-fg:#ffffff; --warn:#b85c00; --stop:#a3262a;
+  --font-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11181d; --panel:#1a242a; --fg:#eef3f1; --muted:#93a39d; --line:#2b3a40;
+  --accent:#2fc38a; --accent-fg:#06140e; --warn:#f2a33a; --stop:#ef6b6f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11181d; --panel:#1a242a; --fg:#eef3f1; --muted:#93a39d; --line:#2b3a40;
+  --accent:#2fc38a; --accent-fg:#06140e; --warn:#f2a33a; --stop:#ef6b6f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:max(12px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-bottom,0px))}
+main{max-width:560px;margin:0 auto;display:grid;gap:14px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font:600 22px/1 var(--font-display);letter-spacing:.02em;margin:0;text-transform:uppercase}
+.durum{font-size:13px;color:var(--muted);text-align:right}
+.gosterge{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;display:grid;gap:4px}
+.etiket{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.buyuk{font:700 clamp(56px,20vw,96px)/.95 var(--font-display);font-variant-numeric:tabular-nums}
+.alt{font-size:16px;color:var(--muted);min-height:1.45em}
+.gosterge[data-faz="yaklasma"] .buyuk{color:var(--warn)}
+.gosterge[data-faz="icinde"] .buyuk{color:var(--accent)}
+.olcum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.olcum div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.olcum b{display:block;font:600 22px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.olcum span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+button,select,input{font:inherit}
+.ana{width:100%;border:0;border-radius:12px;padding:16px;font:600 20px/1 var(--font-display);
+  letter-spacing:.04em;text-transform:uppercase;background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.ana[data-calisiyor="1"]{background:var(--stop);color:#fff}
+.satir{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ikincil{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:10px;padding:10px 12px;cursor:pointer}
+select,input[type=search]{flex:1 1 180px;min-width:0;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:10px;padding:10px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+details > div{display:grid;gap:10px;margin-top:10px}
+label{display:flex;gap:8px;align-items:center}
+ol.kayit{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+ol.kayit li{display:flex;gap:10px}
+ol.kayit time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.not{font-size:13px;color:var(--muted);margin:0}
+.uyari{color:var(--stop)}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cep Uyarı</h1>
+    <div class="durum" id="veriDurum">Cep listesi yükleniyor…</div>
+  </header>
+
+  <section class="gosterge" id="gosterge" data-faz="bos" aria-live="polite">
+    <div class="etiket" id="gEtiket">Sıradaki sollama cebi</div>
+    <div class="buyuk" id="gBuyuk">–</div>
+    <div class="alt" id="gAlt">Başlat'a bas, telefonu tutucuya koy.</div>
+  </section>
+
+  <div class="olcum">
+    <div><span>Hız</span><b id="oHiz">–</b></div>
+    <div><span>GPS</span><b id="oGps">–</b></div>
+    <div><span>Yön</span><b id="oYon">–</b></div>
+  </div>
+
+  <button class="ana" id="baslat" type="button">Başlat</button>
+  <p class="not">Ekran açık kalmalı. Google Maps'i bölünmüş ekranda ya da bu sayfanın üstünde açık tutabilirsin; uyarılar sesli gelir.</p>
+
+  <details id="simKutu">
+    <summary>Evde dene (simülasyon)</summary>
+    <div>
+      <p class="not">Seçtiğin cebin 2 km öncesinden başlayıp 80 km/sa hızla cebin içinden geçer. Uyarıları aynen yolda olduğu gibi duyarsın.</p>
+      <input type="search" id="simAra" placeholder="Yol ara: D687, D400…" aria-label="Yol ara">
+      <div class="satir">
+        <select id="simCep" aria-label="Simülasyon için cep"></select>
+        <button class="ikincil" id="simBaslat" type="button">Sürüşü başlat</button>
+      </div>
+      <label><input type="checkbox" id="simHizli"> 4 kat hızlı</label>
+    </div>
+  </details>
+
+  <details>
+    <summary>Ayarlar ve veri</summary>
+    <div>
+      <label><input type="checkbox" id="kapalilar"> Şehir / kasaba içi (kapalı) cepleri de uyar</label>
+      <label><input type="checkbox" id="bip" checked> Konuşmadan önce kısa bip</label>
+      <div class="satir">
+        <label class="ikincil" for="dosya" style="cursor:pointer">cepler.json yükle</label>
+        <input type="file" id="dosya" accept=".json,application/json" hidden>
+        <button class="ikincil" id="sesDene" type="button">Sesi dene</button>
+      </div>
+      <p class="not" id="kaynakNot"></p>
+    </div>
+  </details>
+
+  <section>
+    <div class="etiket" style="margin-bottom:6px">Son uyarılar</div>
+    <ol class="kayit" id="kayit"><li><time>–</time><span>Henüz uyarı yok.</span></li></ol>
+  </section>
+</main>
+
+<script>
+"use strict";
+const ESLESME_M = 35, YON_TOLERANS = 60, YAKLASMA_DUYURU_M = 1000, BITIYOR_M = 200, SIFIRLA_M = 4500;
+
+const R = 6371000, RAD = Math.PI / 180;
+function mesafe(a, b) {
+  const d1 = (b[0] - a[0]) * RAD, d2 = (b[1] - a[1]) * RAD;
+  const h = Math.sin(d1 / 2) ** 2 + Math.cos(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.sin(d2 / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function yonHesap(a, b) {
+  const y = Math.sin((b[1] - a[1]) * RAD) * Math.cos(b[0] * RAD);
+  const x = Math.cos(a[0] * RAD) * Math.sin(b[0] * RAD) - Math.sin(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.cos((b[1] - a[1]) * RAD);
+  return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+function aciFarki(a, b) { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+function hazirla(noktalar, lat0) {
+  const k = Math.cos(lat0 * RAD);
+  const xy = noktalar.map(p => [p[1] * RAD * R * k, p[0] * RAD * R]);
+  const kum = [0], yonler = [];
+  for (let i = 1; i < xy.length; i++) {
+    const dx = xy[i][0] - xy[i - 1][0], dy = xy[i][1] - xy[i - 1][1];
+    kum.push(kum[i - 1] + Math.hypot(dx, dy));
+    yonler.push((Math.atan2(dx, dy) / RAD + 360) % 360);
+  }
+  return { xy, kum, yonler, k, uzunluk: kum[kum.length - 1] };
+}
+function izdus(p, c) {
+  const x = p[1] * RAD * R * c.k, y = p[0] * RAD * R;
+  let en = { d: Infinity, boy: 0, yon: 0 };
+  for (let i = 1; i < c.xy.length; i++) {
+    const a = c.xy[i - 1], b = c.xy[i];
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+    let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
+    if (d < en.d) en = { d, boy: c.kum[i - 1] + t * Math.sqrt(L2), yon: c.yonler[i - 1] };
+  }
+  return en;
+}
+function mesafeMetni(m) {
+  if (m < 950) return `${Math.max(100, Math.round(m / 100) * 100)} metre`;
+  return `${(Math.round(m / 100) / 10).toLocaleString("tr-TR")} kilometre`;
+}
+function kisaMesafe(m) {
+  if (m < 1000) return `${Math.round(m / 10) * 10} m`;
+  return `${(m / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`;
+}
+
+let cepler = [], cepById = {};
+const $ = id => document.getElementById(id);
+
+function veriYukle(json, kaynak) {
+  if (!json || !Array.isArray(json.cepler)) throw new Error("Bu dosya cep listesi değil.");
+  cepler = json.cepler.filter(c => c.geometri && c.geometri.length > 1).map(c => {
+    const lat0 = c.geometri[0][0];
+    const yak = (c.yaklasma && c.yaklasma.length > 1) ? c.yaklasma : null;
+    return Object.assign({}, c, {
+      g: hazirla(c.geometri, lat0), y: yak ? hazirla(yak, lat0) : null,
+      bas: c.geometri[0], son: c.geometri[c.geometri.length - 1], durum: yeniDurum(),
+    });
+  });
+  cepById = Object.fromEntries(cepler.map(c => [c.id, c]));
+  const aktif = cepler.filter(c => c.aktif).length;
+  $("veriDurum").textContent = `${cepler.length.toLocaleString("tr-TR")} cep · ${aktif.toLocaleString("tr-TR")} aktif`;
+  $("kaynakNot").textContent = `Kaynak: ${json.kaynak || kaynak} · oluşturma ${json.olusturma || "?"}`;
+  simListe();
+}
+function simListe() {
+  const ara = $("simAra").value.trim().toLocaleUpperCase("tr-TR").replace(/[\s-]/g, "");
+  const sel = $("simCep");
+  sel.innerHTML = "";
+  let n = 0;
+  for (const c of cepler) {
+    if (ara && !String(c.yol).toLocaleUpperCase("tr-TR").replace(/[\s-]/g, "").includes(ara)) continue;
+    if (++n > 400) break;
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = `${c.id} · ${c.yol} · ${c.uzunluk_m} m${c.aktif ? "" : " (kapalı)"}${c.not ? " · " + c.not : ""}`;
+    sel.appendChild(o);
+  }
+}
+$("simAra").addEventListener("input", simListe);
+function yeniDurum() { return { yaklasmaDuyuru: false, basladi: false, bitiyor: false, icindeydi: false, disariSay: 0, sonBoy: 0, bitti: false }; }
+
+// Sayfaya gömülü liste: cepler.json bulunamazsa bu kullanılır
+const GOMULU_CEPLER = /*VERI*/null/*VERI*/;
+
+async function ilkYukleme() {
+  try { if (GOMULU_CEPLER) veriYukle(GOMULU_CEPLER, "sayfaya gömülü liste"); } catch (e) {}
+  try {
+    const kayitli = localStorage.getItem("cepler");
+    if (kayitli) {
+      const j = JSON.parse(kayitli);
+      if (!GOMULU_CEPLER || (j.olusturma || "") > (GOMULU_CEPLER.olusturma || "")) veriYukle(j, "telefona kaydedilmiş liste");
+    }
+  } catch (e) {}
+  if (!cepler.length) $("veriDurum").innerHTML = '<span class="uyari">Cep listesi yok · Ayarlar\'dan yükle</span>';
+}
+$("dosya").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    veriYukle(j, f.name);
+    try { localStorage.setItem("cepler", JSON.stringify(j)); } catch (er) {}
+    kaydet(`${cepler.length} cep yüklendi.`);
+  } catch (er) { kaydet("Dosya okunamadı: " + er.message); }
+});
+
+let sesCtx = null, trSes = null;
+function sesHazirla() {
+  try { sesCtx = sesCtx || new (window.AudioContext || window.webkitAudioContext)(); sesCtx.resume(); } catch (e) {}
+  if ("speechSynthesis" in window) {
+    const sec = () => { trSes = speechSynthesis.getVoices().find(v => /^tr/i.test(v.lang)) || null; };
+    sec(); speechSynthesis.onvoiceschanged = sec;
+  }
+}
+function bip() {
+  if (!sesCtx || !$("bip").checked) return;
+  const o = sesCtx.createOscillator(), g = sesCtx.createGain();
+  o.frequency.value = 880; g.gain.value = 0.15;
+  o.connect(g); g.connect(sesCtx.destination);
+  o.start(); o.stop(sesCtx.currentTime + 0.18);
+}
+function soyle(metin) {
+  kaydet(metin);
+  bip();
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(metin);
+  u.lang = "tr-TR"; if (trSes) u.voice = trSes; u.rate = 1.05;
+  speechSynthesis.cancel();
+  setTimeout(() => speechSynthesis.speak(u), $("bip").checked ? 220 : 0);
+}
+function kaydet(metin) {
+  const ol = $("kayit");
+  if (ol.dataset.dolu !== "1") { ol.innerHTML = ""; ol.dataset.dolu = "1"; }
+  const li = document.createElement("li");
+  const t = document.createElement("time");
+  t.textContent = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const s = document.createElement("span"); s.textContent = metin;
+  li.append(t, s); ol.prepend(li);
+  while (ol.children.length > 12) ol.lastChild.remove();
+}
+$("sesDene").addEventListener("click", () => { sesHazirla(); soyle("1 kilometre sonra sollama cebi. Uzunluğu 600 metre."); });
+
+let onceki = null, sonYon = null, sonrakiTakip = null;
+function konumGeldi(lat, lon, hizMs, yonGps, dogruluk) {
+  const p = [lat, lon];
+  let hareket = onceki ? mesafe(onceki, p) : 0;
+  if (yonGps != null && !isNaN(yonGps) && hizMs > 2) sonYon = yonGps;
+  else if (onceki && hareket > 8) sonYon = yonHesap(onceki, p);
+  if (!onceki || hareket > 8) onceki = p; else hareket = 0;
+
+  $("oHiz").textContent = hizMs != null ? `${Math.round(hizMs * 3.6)} km/sa` : "–";
+  $("oGps").textContent = dogruluk != null ? `±${Math.round(dogruluk)} m` : "–";
+  $("oYon").textContent = sonYon != null ? `${Math.round(sonYon)}°` : "–";
+  if (sonrakiTakip && hareket) sonrakiTakip.kalan -= hareket;
+
+  const kapalilar = $("kapalilar").checked;
+  const kaba = SIFIRLA_M / 111000 * 1.6; // derece cinsinden hızlı ön eleme
+  let gosterim = null;
+  for (const c of cepler) {
+    if (!c.aktif && !kapalilar) continue;
+    const st = c.durum;
+    if (Math.abs(c.bas[0] - lat) > kaba || Math.abs(c.bas[1] - lon) > kaba * 1.3) {
+      if (st.basladi || st.yaklasmaDuyuru || st.icindeydi) c.durum = yeniDurum();
+      continue;
+    }
+    const uzak = Math.min(mesafe(p, c.bas), mesafe(p, c.son));
+    if (uzak > SIFIRLA_M) { if (st.basladi || st.yaklasmaDuyuru) c.durum = yeniDurum(); continue; }
+    const yonUygun = yon => sonYon != null && aciFarki(sonYon, yon) <= YON_TOLERANS;
+
+    const ic = izdus(p, c.g);
+    if (ic.d <= ESLESME_M && yonUygun(ic.yon)) {
+      st.icindeydi = true; st.disariSay = 0; st.sonBoy = ic.boy;
+      const kalan = c.g.uzunluk - ic.boy;
+      if (!st.basladi) { st.basladi = true; st.yaklasmaDuyuru = true; soyle(`Sollama cebi başladı. ${mesafeMetni(kalan)}.`); }
+      if (kalan <= BITIYOR_M && !st.bitiyor && c.g.uzunluk >= 450) { st.bitiyor = true; soyle("Cep bitiyor."); }
+      gosterim = { faz: "icinde", etiket: `Cep içindesin · ${c.yol}`, buyuk: kisaMesafe(kalan), alt: "cep bitimine" };
+      continue;
+    }
+    if (st.icindeydi && !st.bitti) {
+      st.disariSay++;
+      if (st.sonBoy >= c.g.uzunluk - 80 || st.disariSay >= 4) {
+        st.bitti = true;
+        const s = c.sonraki && cepById[c.sonraki.id];
+        if (s && (s.aktif || kapalilar)) {
+          soyle(`Cep bitti. Sonraki cep ${mesafeMetni(c.sonraki.mesafe_m)} sonra.`);
+          sonrakiTakip = { id: s.id, kalan: c.sonraki.mesafe_m };
+        } else { soyle("Cep bitti. Bu yönde yakında başka cep yok."); sonrakiTakip = null; }
+      }
+    }
+    if (c.y && !st.basladi) {
+      const y = izdus(p, c.y);
+      if (y.d <= ESLESME_M && yonUygun(y.yon)) {
+        const kalan = c.y.uzunluk - y.boy;
+        if (!st.yaklasmaDuyuru && kalan <= YAKLASMA_DUYURU_M && kalan >= 60) {
+          st.yaklasmaDuyuru = true;
+          soyle(`${mesafeMetni(kalan)} sonra sollama cebi. Uzunluğu ${mesafeMetni(c.uzunluk_m)}.`);
+        }
+        if (!gosterim || gosterim.faz !== "icinde")
+          gosterim = { faz: "yaklasma", etiket: `Cep yaklaşıyor · ${c.yol}`, buyuk: kisaMesafe(kalan), alt: `uzunluğu ${kisaMesafe(c.uzunluk_m)}` };
+      }
+    }
+  }
+  if (!gosterim && sonrakiTakip) {
+    if (sonrakiTakip.kalan < -500) sonrakiTakip = null;
+    else gosterim = { faz: "bos", etiket: "Sıradaki sollama cebi", buyuk: `~${kisaMesafe(Math.max(0, sonrakiTakip.kalan))}`, alt: "yol boyunca tahmini" };
+  }
+  ekran(gosterim || { faz: "bos", etiket: "Sıradaki sollama cebi", buyuk: "–", alt: cepler.length ? "Bilinen bir cebin 2 km yakınında değilsin." : "Önce cep listesini yükle." });
+}
+function ekran(g) {
+  $("gosterge").dataset.faz = g.faz;
+  $("gEtiket").textContent = g.etiket;
+  $("gBuyuk").textContent = g.buyuk;
+  $("gAlt").textContent = g.alt;
+}
+
+let izId = null, kilit = null;
+async function ekranKilidi() { try { if ("wakeLock" in navigator) kilit = await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (izId != null && document.visibilityState === "visible") ekranKilidi(); });
+$("baslat").addEventListener("click", () => {
+  const b = $("baslat");
+  if (izId != null) {
+    navigator.geolocation.clearWatch(izId); izId = null;
+    try { kilit && kilit.release(); } catch (e) {}
+    b.textContent = "Başlat"; b.dataset.calisiyor = "0";
+    ekran({ faz: "bos", etiket: "Sıradaki sollama cebi", buyuk: "–", alt: "Durduruldu." });
+    return;
+  }
+  if (!("geolocation" in navigator)) { kaydet("Bu tarayıcı konum vermiyor."); return; }
+  sesHazirla(); simDurdur();
+  soyle("Cep uyarısı açık.");
+  ekranKilidi();
+  izId = navigator.geolocation.watchPosition(
+    pos => { const c = pos.coords; konumGeldi(c.latitude, c.longitude, c.speed, c.heading, c.accuracy); },
+    err => { kaydet(err.code === 1 ? "Konum izni verilmedi. Tarayıcı ayarlarından izin ver." : "GPS hatası: " + err.message); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  b.textContent = "Durdur"; b.dataset.calisiyor = "1";
+});
+
+let simZamanlayici = null;
+function simDurdur() { if (simZamanlayici) { clearInterval(simZamanlayici); simZamanlayici = null; $("simBaslat").textContent = "Sürüşü başlat"; } }
+function rotaUret(c) {
+  const nok = (c.yaklasma && c.yaklasma.length > 1 ? c.yaklasma.slice(0, -1) : []).concat(c.geometri);
+  const a = nok[nok.length - 2], b = nok[nok.length - 1], d = mesafe(a, b) || 1;
+  nok.push([b[0] + (b[0] - a[0]) * 400 / d, b[1] + (b[1] - a[1]) * 400 / d]);
+  return nok;
+}
+function noktaBoyunca(nok, s) {
+  for (let i = 1; i < nok.length; i++) {
+    const L = mesafe(nok[i - 1], nok[i]);
+    if (s <= L) { const t = s / L; return [nok[i - 1][0] + (nok[i][0] - nok[i - 1][0]) * t, nok[i - 1][1] + (nok[i][1] - nok[i - 1][1]) * t]; }
+    s -= L;
+  }
+  return null;
+}
+$("simBaslat").addEventListener("click", () => {
+  if (simZamanlayici) { simDurdur(); return; }
+  const c = cepById[$("simCep").value];
+  if (!c) { kaydet("Önce listeden bir cep seç."); return; }
+  if (izId != null) $("baslat").click();
+  sesHazirla();
+  for (const x of cepler) x.durum = yeniDurum();
+  onceki = null; sonYon = null; sonrakiTakip = null;
+  const nok = rotaUret(c), hiz = 80 / 3.6;
+  let s = 0;
+  kaydet(`Simülasyon: ${c.id} (${c.yol}, ${c.uzunluk_m} m)`);
+  $("simBaslat").textContent = "Durdur";
+  simZamanlayici = setInterval(() => {
+    const p = noktaBoyunca(nok, s);
+    if (!p) { simDurdur(); kaydet("Simülasyon bitti."); return; }
+    konumGeldi(p[0], p[1], hiz, null, 5);
+    s += hiz;
+  }, $("simHizli").checked ? 250 : 1000);
+});
+
+ilkYukleme();
+</script>
+</body>
+</html>
