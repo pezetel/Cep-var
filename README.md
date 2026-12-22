@@ -9,7 +9,7 @@ Bu proje radar uyarısı gibi çalışır: telefon yolda giderken bir sonraki so
 > "Cep bitiyor."
 > "Cep bitti. Sonraki cep 12 kilometre sonra."
 
-**Canlı sayfa:** https://pezetel.github.io/cep-var/ (telefondan açıp *Başlat*'a basın, konum iznini verin)
+**Canlı sayfa:** https://pezetel.github.io/Cep-var/ (telefondan açıp *Başlat*'a basın, konum iznini verin)
 
 ---
 
