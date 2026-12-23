@@ -3,7 +3,7 @@ name: Cepleri üret ve yayınla
 on:
   push:
     branches: [main]
-    paths: ["*.py", "sablon.html", "referans_antalya_konya.json", ".github/workflows/**"]
+    paths: ["*.py", "sablon.html", "pwa/**", "referans_antalya_konya.json", ".github/workflows/**"]
   workflow_dispatch:
   schedule:
     - cron: "17 3 1 * *"   # her ayın 1'i, 03:17 UTC: güncel harita ile yeniden üret

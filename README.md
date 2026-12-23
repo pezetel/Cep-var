@@ -11,6 +11,12 @@ Bu proje radar uyarısı gibi çalışır: telefon yolda giderken bir sonraki so
 
 **Canlı sayfa:** https://pezetel.github.io/Cep-var/ (telefondan açıp *Başlat*'a basın, konum iznini verin)
 
+### Telefona uygulama gibi ekleme
+- **Android (Chrome):** Sayfadaki *Ana ekrana ekle → Ekle* düğmesine dokunun (ya da menü ⋮ → *Uygulamayı yükle*).
+- **iPhone (Safari):** Alttaki *Paylaş* düğmesi (kare ve ok) → *Ana Ekrana Ekle*.
+
+Eklendikten sonra simgesinden tam ekran açılır. Sayfa ve cep listesi telefonda saklanır; çekim olmayan dağ yollarında da açılır, internet olduğunda kendini günceller.
+
 ---
 
 ## Nasıl çalışır?
@@ -69,6 +75,7 @@ Bu iş akışı şu durumlarda çalışır: `main` dalına kod gönderildiğinde
 | `karsilastir.py` | Antalya–Konya referansıyla karşılaştırır |
 | `referans_antalya_konya.json` | Elle doğrulanmış 26 cep |
 | `sablon.html` | Telefon sayfası (uyarı mantığı, ses, simülasyon) |
+| `pwa/` | Ana ekran dosyaları: manifest, çevrimdışı çalışma (`sw.js`), simgeler |
 | `site_olustur.py` | Cep listesini sayfaya gömer, `yayinla/index.html` üretir |
 
 ## Sınırlamalar

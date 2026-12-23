@@ -12,4 +12,8 @@ os.makedirs(os.path.join(kok, "yayinla"), exist_ok=True)
 hedef = os.path.join(kok, "yayinla", "index.html")
 with open(hedef, "w", encoding="utf-8") as f:
     f.write(sablon.replace("/*VERI*/null/*VERI*/", veri))
+# ana ekran (PWA) dosyaları: manifest, servis çalışanı, simgeler
+import shutil
+for ad in sorted(os.listdir(os.path.join(kok, "pwa"))):
+    shutil.copy(os.path.join(kok, "pwa", ad), os.path.join(kok, "yayinla", ad))
 print(f"Yazıldı: {hedef} ({os.path.getsize(hedef) / 1e6:.1f} MB)")

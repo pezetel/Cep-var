@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cep Uyarı</title>
 <meta name="theme-color" content="#11181d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="ikon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cep Uyarı">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 /* Layout: tek ekran, büyük mesafe göstergesi üstte, kontroller altta; sürücü bir bakışta okur */
 :root{
@@ -56,6 +63,11 @@ ol.kayit li{display:flex;gap:10px}
 ol.kayit time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
 .not{font-size:13px;color:var(--muted);margin:0}
 .uyari{color:var(--stop)}
+.kur{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--accent);border-radius:12px;padding:10px 12px}
+.kur > div{flex:1;min-width:0;display:grid;gap:2px}
+.kur span{font-size:13px;color:var(--muted)}
+.kur .kapat{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;padding:4px 6px;cursor:pointer}
+.kur[hidden]{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap">
@@ -77,6 +89,12 @@ ol.kayit time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
     <div><span>Hız</span><b id="oHiz">–</b></div>
     <div><span>GPS</span><b id="oGps">–</b></div>
     <div><span>Yön</span><b id="oYon">–</b></div>
+  </div>
+
+  <div class="kur" id="kurKutu" hidden>
+    <div><b>Ana ekrana ekle</b><span id="kurMetin">Uygulama gibi tek dokunuşla açılsın, çekim olmayan yerde de çalışsın.</span></div>
+    <button class="ikincil" id="kurDugme" type="button">Ekle</button>
+    <button class="kapat" id="kurKapat" type="button" aria-label="Kapat">×</button>
   </div>
 
   <button class="ana" id="baslat" type="button">Başlat</button>
@@ -428,6 +446,37 @@ $("simBaslat").addEventListener("click", () => {
 });
 
 ilkYukleme();
+
+// ---- ana ekrana ekleme (PWA) ----
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+(function () {
+  const kutu = $("kurKutu"), dugme = $("kurDugme");
+  const kurulu = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let kapatildi = false;
+  try { kapatildi = localStorage.getItem("kurKapat") === "1"; } catch (e) {}
+  if (kurulu || kapatildi) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let istem = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); istem = e; kutu.hidden = false; });
+  window.addEventListener("appinstalled", () => { kutu.hidden = true; kaydet("Ana ekrana eklendi."); });
+  if (ios) {
+    $("kurMetin").textContent = "Safari'de alttaki Paylaş düğmesine (kare ve ok), sonra “Ana Ekrana Ekle”ye dokun.";
+    dugme.hidden = true; kutu.hidden = false;
+  }
+  dugme.addEventListener("click", async () => {
+    if (!istem) { $("kurMetin").textContent = "Tarayıcı menüsünden (⋮) “Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç."; return; }
+    istem.prompt();
+    const sonuc = await istem.userChoice;
+    istem = null;
+    if (sonuc.outcome === "accepted") kutu.hidden = true;
+  });
+  $("kurKapat").addEventListener("click", () => {
+    kutu.hidden = true;
+    try { localStorage.setItem("kurKapat", "1"); } catch (e) {}
+  });
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+{
+  "name": "Cep Uyarı — sollama cebi",
+  "short_name": "Cep Uyarı",
+  "description": "Tek şeritli yollarda bir sonraki sollama cebini sesli haber verir.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#11181d",
+  "theme_color": "#11181d",
+  "icons": [
+    { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
