@@ -76,7 +76,33 @@ Bu iş akışı şu durumlarda çalışır: `main` dalına kod gönderildiğinde
 | `referans_antalya_konya.json` | Elle doğrulanmış 26 cep |
 | `sablon.html` | Telefon sayfası (uyarı mantığı, ses, simülasyon) |
 | `pwa/` | Ana ekran dosyaları: manifest, çevrimdışı çalışma (`sw.js`), simgeler |
+| `uygulama/` | iPhone / Android uygulaması (Expo) |
 | `site_olustur.py` | Cep listesini sayfaya gömer, `yayinla/index.html` üretir |
+
+---
+
+## iPhone uygulaması (`uygulama/`)
+
+Web sayfasından farkı: **ekran kapalıyken ve navigasyon açıkken de** sesli uyarır (arka planda konum). React Native (Expo) ile yazıldı; aynı koddan Android sürümü de çıkar. Uyarı mantığı `uygulama/src/motor.ts` dosyasında, web sürümüyle aynıdır ve `npm test` ile gerçek cep listesi üzerinde sahte sürüşle test edilir.
+
+Derleme bulutta yapılır; Mac gerekmez. `.github/workflows/uygulama.yml`:
+- Her gönderimde: test, tip kontrolü, lint, iPhone paketi.
+- **Actions → Uygulama → Run workflow** (platform: ios): Expo bulutunda derler, **TestFlight**'a yükler.
+
+### Bir kerelik kurulum (GitHub → Settings → Secrets and variables → Actions)
+
+| Sır | Nereden |
+|---|---|
+| `EXPO_TOKEN` | expo.dev hesabı → Account settings → Access tokens → Create |
+| `ASC_API_KEY_P8` | App Store Connect → Users and Access → Integrations → App Store Connect API → anahtar oluştur (rol: App Manager), indirilen `.p8` dosyasının **içeriği** |
+| `ASC_KEY_ID` | Aynı sayfada anahtarın *Key ID* değeri |
+| `ASC_ISSUER_ID` | Aynı sayfanın üstündeki *Issuer ID* |
+| `APPLE_TEAM_ID` | developer.apple.com → Account → Membership details → *Team ID* |
+| `ASC_APP_ID` | App Store Connect → uygulama → App Information → *Apple ID* (sayı) |
+
+Uygulamanın paket kimliği: `io.github.pezetel.cepuyari` (App Store Connect'te uygulama oluştururken bunu seçin).
+
+Gizlilik politikası: https://pezetel.github.io/Cep-var/gizlilik.html
 
 ## Sınırlamalar
 - Veri OpenStreetMap'te çizildiği kadar doğrudur; haritada çizilmemiş bir cep uyarılmaz.

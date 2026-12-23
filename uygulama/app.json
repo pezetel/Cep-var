@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Cep Uyarı",
+    "slug": "cep-uyari",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "io.github.pezetel.cepuyari",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "tr"
+      }
+    },
+    "android": {
+      "package": "io.github.pezetel.cepuyari",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#312883",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cep Uyarı, yolda ilerlerken yaklaşan sollama ceplerini sesli haber vermek için konumunu kullanır. Konumun telefonda işlenir, hiçbir yere gönderilmez.",
+          "locationAlwaysAndWhenInUsePermission": "Navigasyon açıkken ya da ekran kapalıyken de sollama ceplerini sesli haber verebilmek için “Her Zaman” izni gerekir. Konumun telefonda işlenir, hiçbir yere gönderilmez.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#312883",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ]
+    ]
+  }
+}

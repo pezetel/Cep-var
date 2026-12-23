@@ -1,0 +1,103 @@
+name: Uygulama
+
+# Her gönderimde: test, tip kontrolü, lint ve iPhone paketi derlemesi (sır gerekmez).
+# Elle (Actions → Uygulama → Run workflow): Expo bulutunda derle, iOS'ta TestFlight'a yükle.
+on:
+  push:
+    branches: [main]
+    paths: ["uygulama/**", ".github/workflows/uygulama.yml"]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform"
+        type: choice
+        options: [ios, android]
+        default: ios
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: uygulama
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: uygulama/package-lock.json
+      - run: npm ci
+      - name: Motor testleri
+        run: npm test
+      - name: Tip kontrolü
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+      - name: iPhone JavaScript paketi
+        run: npx expo export --platform ios --output-dir /tmp/export
+
+  derle:
+    if: github.event_name == 'workflow_dispatch'
+    needs: kontrol
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: uygulama/package-lock.json
+
+      - name: Gerekli sırlar var mı?
+        run: |
+          eksik=""
+          [ -n "$EXPO_TOKEN" ] || eksik="$eksik EXPO_TOKEN"
+          if [ "${{ inputs.platform }}" = "ios" ]; then
+            for s in ASC_API_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID ASC_APP_ID; do
+              [ -n "${!s}" ] || eksik="$eksik $s"
+            done
+          fi
+          if [ -n "$eksik" ]; then
+            echo "::error::Eksik GitHub sırları:$eksik — Settings → Secrets and variables → Actions bölümüne ekleyin (README'de anlatılıyor)."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Güncel cep listesini al
+        run: curl -fsSL -o assets/cepler.json https://pezetel.github.io/Cep-var/cepler.json || echo "İndirilemedi, depodaki liste kullanılacak."
+
+      - name: App Store Connect anahtarını hazırla
+        if: inputs.platform == 'ios'
+        run: |
+          printf '%s\n' "$ASC_API_KEY_P8" > "$RUNNER_TEMP/asc.p8"
+          echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+          echo "EXPO_ASC_KEY_ID=$ASC_KEY_ID" >> "$GITHUB_ENV"
+          echo "EXPO_ASC_ISSUER_ID=$ASC_ISSUER_ID" >> "$GITHUB_ENV"
+          echo "EXPO_APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
+          echo "EXPO_APPLE_TEAM_TYPE=INDIVIDUAL" >> "$GITHUB_ENV"
+          ASC_KEY_PATH="$RUNNER_TEMP/asc.p8" node scripts/eas-anahtar.mjs
+
+      - name: Expo projesini bağla
+        run: npx -y eas-cli@28 init --non-interactive --force
+
+      - name: Derle (iOS → TestFlight)
+        if: inputs.platform == 'ios'
+        run: npx -y eas-cli@28 build --platform ios --profile production --non-interactive --auto-submit
+
+      - name: Derle (Android)
+        if: inputs.platform == 'android'
+        run: npx -y eas-cli@28 build --platform android --profile production --non-interactive
