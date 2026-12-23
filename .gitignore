@@ -4,3 +4,4 @@ cepler.json
 cepler.geojson
 karsilastirma.txt
 __pycache__/
+!uygulama/assets/cepler.json
